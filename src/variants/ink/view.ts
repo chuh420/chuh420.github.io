@@ -137,6 +137,8 @@ const roman = ['i', 'ii', 'iii', 'iv', 'v', 'vi']
 
 export interface View {
   root: HTMLElement
+  hero: HTMLElement
+  progress: HTMLElement
   heroWords: HTMLElement[]
   sections: HTMLElement[]
   langButtons: HTMLButtonElement[]
@@ -242,10 +244,13 @@ export function render(c: Content, weightKb: number, variantName: string): View 
   )
 
   const main = h('main', {}, hero, what, how, stack, together, contact)
-  const root = h('div', { class: 'ink-root' }, nav, main, footer, h('div', { class: 'progress', 'aria-hidden': 'true' }, brushBar()))
+  const progress = h('div', { class: 'progress', 'aria-hidden': 'true' }, brushBar())
+  const root = h('div', { class: 'ink-root' }, nav, main, footer, progress)
 
   return {
     root,
+    hero,
+    progress,
     heroWords: Array.from(hero.querySelectorAll<HTMLElement>('.hw')),
     sections: [what, how, stack, together, contact],
     langButtons

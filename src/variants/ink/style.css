@@ -1095,6 +1095,33 @@ main {
   }
 }
 
+.lite .hero-title,
+.lite .hero-foot,
+.lite .hero-seal,
+.lite .sec-mark,
+.lite .stack-words,
+.lite .stack-group:nth-child(even) .stack-words,
+.lite .note {
+  translate: none;
+  rotate: none;
+  will-change: auto;
+}
+
+.lite .hero-title {
+  opacity: 1;
+}
+
+.lite .hw,
+.lite .kanji {
+  filter: none;
+}
+
+.lite .sec-titles {
+  translate: none;
+  transform: none;
+  will-change: auto;
+}
+
 .reduced *,
 .reduced *::before,
 .reduced *::after {

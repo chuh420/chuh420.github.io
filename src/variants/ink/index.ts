@@ -20,8 +20,10 @@ export async function mount(host: HTMLElement, ctx: VariantContext): Promise<Var
   host.append(defs(), canvas)
 
   const coarse = isCoarsePointer()
-  const lowEnd = coarse || (navigator.hardwareConcurrency || 8) <= 4
-  const fluid = InkFluid.create(canvas, lowEnd)
+  const lite = coarse || innerWidth < 760
+  document.documentElement.classList.toggle('lite', lite)
+  const lowEnd = (navigator.hardwareConcurrency || 8) <= 4
+  const fluid = InkFluid.create(canvas, lite ? 3 : lowEnd ? 2 : 1)
   document.documentElement.classList.toggle('no-gl', !fluid)
   const reduced = ctx.reducedMotion
   document.documentElement.classList.toggle('reduced', reduced)
@@ -220,10 +222,17 @@ export async function mount(host: HTMLElement, ctx: VariantContext): Promise<Var
     removeEventListener('pointerover', onOver)
   })
 
+  let scrollMax = 1
+  const measureScroll = () => {
+    scrollMax = document.documentElement.scrollHeight - innerHeight
+  }
+  measureScroll()
+  const ro2 = new ResizeObserver(measureScroll)
+  ro2.observe(document.body)
+  cleanups.push(() => ro2.disconnect())
   const progress = () => {
-    const max = document.documentElement.scrollHeight - innerHeight
-    const p = max > 0 ? scrollY / max : 0
-    view.root.style.setProperty('--progress', p.toFixed(4))
+    const p = scrollMax > 0 ? Math.min(scrollY / scrollMax, 1) : 0
+    view.progress.style.setProperty('--progress', p.toFixed(4))
     view.root.classList.toggle('scrolled', scrollY > 40)
   }
   addEventListener('scroll', progress, { passive: true })
@@ -237,12 +246,13 @@ export async function mount(host: HTMLElement, ctx: VariantContext): Promise<Var
   const sc = { v: 0, flick: 0, idle: true }
 
   function scrollVars(d: number) {
+    if (lite) return
     sc.v = lerp(sc.v, d, 0.16)
     if (Math.abs(sc.v) < 0.02 && d === 0) {
       if (!sc.idle) {
         sc.idle = true
         sc.v = 0
-        view.root.style.setProperty('--sv', '0')
+        view.sections.forEach(s => s.style.setProperty('--sv', '0'))
         queueShield(60)
       }
       return
@@ -255,11 +265,17 @@ export async function mount(host: HTMLElement, ctx: VariantContext): Promise<Var
       const hgt = sectionHeights[i]
       return top + hgt < -vh * 0.5 || top > vh * 1.5 ? -1 : clamp((vh - top) / (vh + hgt), 0, 1)
     })
-    const st = view.root.style
-    st.setProperty('--sv', clamp(sc.v / 70, -1, 1).toFixed(3))
-    st.setProperty('--hp', clamp(y / vh, 0, 1).toFixed(3))
+    const sv = clamp(sc.v / 70, -1, 1).toFixed(3)
+    const hp = clamp(y / vh, 0, 1)
+    if (hp < 1 || view.hero.dataset.hp !== '1') {
+      const v = hp.toFixed(3)
+      view.hero.dataset.hp = hp >= 1 ? '1' : ''
+      view.hero.style.setProperty('--hp', v)
+    }
     view.sections.forEach((s, i) => {
-      if (ps[i] >= 0) s.style.setProperty('--p', ps[i].toFixed(3))
+      if (ps[i] < 0) return
+      s.style.setProperty('--p', ps[i].toFixed(3))
+      s.style.setProperty('--sv', sv)
     })
   }
 
@@ -281,7 +297,7 @@ export async function mount(host: HTMLElement, ctx: VariantContext): Promise<Var
   function scrollInk(now: number, d: number) {
     if (!fluid) return
     const speed = Math.abs(d)
-    const n = Math.min(5, 1 + Math.floor(speed / 24))
+    const n = Math.min(lite ? 2 : 5, 1 + Math.floor(speed / 24))
     for (let i = 0; i < n; i++) {
       fluid.splat(gutterX(), Math.random(), (Math.random() - 0.5) * 160, -d * 4.2, [0, 0, 0], 0.0028)
     }
@@ -358,9 +374,12 @@ export async function mount(host: HTMLElement, ctx: VariantContext): Promise<Var
     fluid.render()
   }
 
+  let lastWidth = innerWidth
   const onResize = () => {
     if (!fluid) return
     fluid.resize()
+    if (lite && innerWidth === lastWidth) return
+    lastWidth = innerWidth
     queueShield(200)
     if (reduced) settle()
   }

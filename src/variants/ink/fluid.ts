@@ -20,12 +20,16 @@ interface Quality {
   dye: number
   scale: number
   iterations: number
+  dprCap: number
+  maxPixels: number
 }
 
 const tiers: Quality[] = [
-  { sim: 144, dye: 720, scale: 1, iterations: 22 },
-  { sim: 112, dye: 512, scale: 0.8, iterations: 18 },
-  { sim: 80, dye: 360, scale: 0.75, iterations: 14 }
+  { sim: 144, dye: 720, scale: 1, iterations: 22, dprCap: 2, maxPixels: 2_600_000 },
+  { sim: 112, dye: 512, scale: 0.8, iterations: 18, dprCap: 2, maxPixels: 2_000_000 },
+  { sim: 80, dye: 360, scale: 0.75, iterations: 14, dprCap: 1.5, maxPixels: 900_000 },
+  { sim: 64, dye: 256, scale: 1, iterations: 10, dprCap: 1, maxPixels: 300_000 },
+  { sim: 48, dye: 200, scale: 0.75, iterations: 8, dprCap: 1, maxPixels: 180_000 }
 ]
 
 export class InkFluid {
@@ -50,11 +54,11 @@ export class InkFluid {
   private pageH = 1
   shieldOn = 0
 
-  static create(canvas: HTMLCanvasElement, lowEnd: boolean): InkFluid | null {
+  static create(canvas: HTMLCanvasElement, tier: number): InkFluid | null {
     const gl = createContext(canvas)
     if (!gl) return null
     try {
-      return new InkFluid(gl, canvas, lowEnd ? 2 : 1)
+      return new InkFluid(gl, canvas, Math.min(tier, tiers.length - 1))
     } catch (e) {
       console.warn(e)
       return null
@@ -96,12 +100,12 @@ export class InkFluid {
 
   resize(force = false) {
     const q = this.q()
-    const dpr = Math.min(window.devicePixelRatio || 1, 2) * q.scale
+    const dpr = Math.min(window.devicePixelRatio || 1, q.dprCap) * q.scale
     const cw = this.canvas.clientWidth || innerWidth
     const ch = this.canvas.clientHeight || innerHeight
     let w = Math.round(cw * dpr)
     let h = Math.round(ch * dpr)
-    const cap = 2_600_000
+    const cap = q.maxPixels
     if (w * h > cap) {
       const k = Math.sqrt(cap / (w * h))
       w = Math.round(w * k)
